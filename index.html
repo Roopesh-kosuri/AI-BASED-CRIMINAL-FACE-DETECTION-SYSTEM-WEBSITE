@@ -1,0 +1,2103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Automated Criminal Face Detection & Threat Alert System — A dual-microcontroller, AI-driven surveillance system by Roopesh Ram Varma Kosuri.">
+    <title>Criminal Face Detection & Threat Alert System | Roopesh Ram Varma Kosuri</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Roboto+Mono:wght@300;400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        /* ============================================================
+           CSS RESET & ROOT VARIABLES
+           ============================================================ */
+        *, *::before, *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #0d0d14;
+            --bg-card: #0f1018;
+            --bg-card-hover: #141420;
+            --border-color: #1a2a1a;
+            --border-glow: #00ff4180;
+            --green-primary: #00ff41;
+            --green-dim: #00cc33;
+            --green-dark: #004d1a;
+            --green-subtle: #00ff4115;
+            --blue-radar: #00c8ff;
+            --blue-dim: #0099cc;
+            --blue-glow: #00c8ff40;
+            --red-alert: #ff1744;
+            --red-dim: #cc1133;
+            --red-glow: #ff174440;
+            --amber-warning: #ffab00;
+            --text-primary: #e0e0e0;
+            --text-secondary: #8a8a9a;
+            --text-dim: #4a4a5a;
+            --font-display: 'Orbitron', sans-serif;
+            --font-mono: 'Roboto Mono', 'Courier New', monospace;
+            --font-tech: 'Share Tech Mono', monospace;
+        }
+
+        html {
+            scroll-behavior: smooth;
+            scrollbar-width: thin;
+            scrollbar-color: var(--green-dark) var(--bg-primary);
+        }
+
+        html::-webkit-scrollbar {
+            width: 6px;
+        }
+        html::-webkit-scrollbar-track {
+            background: var(--bg-primary);
+        }
+        html::-webkit-scrollbar-thumb {
+            background: var(--green-dark);
+            border-radius: 3px;
+        }
+
+        body {
+            font-family: var(--font-mono);
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* ============================================================
+           SCANLINE & NOISE OVERLAY
+           ============================================================ */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: repeating-linear-gradient(
+                0deg,
+                transparent,
+                transparent 2px,
+                rgba(0, 255, 65, 0.015) 2px,
+                rgba(0, 255, 65, 0.015) 4px
+            );
+            pointer-events: none;
+            z-index: 9999;
+        }
+
+        body::after {
+            content: '';
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: radial-gradient(ellipse at center, transparent 50%, rgba(0, 0, 0, 0.4) 100%);
+            pointer-events: none;
+            z-index: 9998;
+        }
+
+        /* ============================================================
+           GRID BACKGROUND
+           ============================================================ */
+        .grid-bg {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background-image:
+                linear-gradient(rgba(0, 255, 65, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 255, 65, 0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+            z-index: -1;
+        }
+
+        /* ============================================================
+           FLOATING PARTICLES
+           ============================================================ */
+        .particles {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: -1;
+            overflow: hidden;
+        }
+
+        .particle {
+            position: absolute;
+            width: 2px;
+            height: 2px;
+            background: var(--green-primary);
+            border-radius: 50%;
+            opacity: 0;
+            animation: floatParticle 8s infinite;
+        }
+
+        @keyframes floatParticle {
+            0% { opacity: 0; transform: translateY(100vh) scale(0); }
+            10% { opacity: 0.6; }
+            90% { opacity: 0.6; }
+            100% { opacity: 0; transform: translateY(-10vh) scale(1); }
+        }
+
+        /* ============================================================
+           TOP STATUS BAR
+           ============================================================ */
+        .status-bar {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%;
+            height: 36px;
+            background: linear-gradient(180deg, #0d0d14 0%, #0a0a0f 100%);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 24px;
+            z-index: 1000;
+            font-family: var(--font-tech);
+            font-size: 11px;
+            color: var(--text-secondary);
+        }
+
+        .status-bar .left {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .status-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--green-primary);
+            box-shadow: 0 0 6px var(--green-primary);
+            animation: pulse-dot 2s infinite;
+        }
+
+        .status-dot.red {
+            background: var(--red-alert);
+            box-shadow: 0 0 6px var(--red-alert);
+        }
+
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        .status-bar .right {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        #live-clock {
+            color: var(--green-primary);
+            letter-spacing: 1px;
+        }
+
+        /* ============================================================
+           NAVIGATION
+           ============================================================ */
+        .nav-bar {
+            position: fixed;
+            top: 36px; left: 0;
+            width: 100%;
+            height: 48px;
+            background: rgba(10, 10, 15, 0.92);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            z-index: 999;
+            padding: 0 16px;
+        }
+
+        .nav-bar a {
+            font-family: var(--font-tech);
+            font-size: 11px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            padding: 8px 16px;
+            border: 1px solid transparent;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .nav-bar a:hover {
+            color: var(--green-primary);
+            border-color: var(--border-glow);
+            background: var(--green-subtle);
+            text-shadow: 0 0 10px var(--green-primary);
+        }
+
+        .nav-bar a::after {
+            content: '';
+            position: absolute;
+            bottom: -1px;
+            left: 50%;
+            width: 0;
+            height: 1px;
+            background: var(--green-primary);
+            transition: all 0.3s ease;
+            transform: translateX(-50%);
+            box-shadow: 0 0 8px var(--green-primary);
+        }
+
+        .nav-bar a:hover::after {
+            width: 80%;
+        }
+
+        /* ============================================================
+           MAIN CONTENT WRAPPER
+           ============================================================ */
+        .main-content {
+            padding-top: 84px;
+            max-width: 1280px;
+            margin: 0 auto;
+            padding-left: 24px;
+            padding-right: 24px;
+        }
+
+        /* ============================================================
+           SECTION HEADERS
+           ============================================================ */
+        .section-header {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 40px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .section-tag {
+            font-family: var(--font-tech);
+            font-size: 10px;
+            color: var(--green-primary);
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            background: var(--green-subtle);
+            border: 1px solid var(--green-dark);
+            padding: 4px 12px;
+            white-space: nowrap;
+        }
+
+        .section-title {
+            font-family: var(--font-display);
+            font-size: 22px;
+            font-weight: 700;
+            color: var(--text-primary);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .section-line {
+            flex: 1;
+            height: 1px;
+            background: linear-gradient(90deg, var(--green-dark), transparent);
+        }
+
+        /* ============================================================
+           HERO SECTION
+           ============================================================ */
+        .hero {
+            min-height: calc(100vh - 84px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            padding: 60px 0;
+        }
+
+        .hero-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 60px;
+            align-items: center;
+            width: 100%;
+        }
+
+        .hero-content {
+            position: relative;
+        }
+
+        .hero-classification {
+            font-family: var(--font-tech);
+            font-size: 11px;
+            color: var(--red-alert);
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            animation: blink-text 1.5s infinite;
+        }
+
+        @keyframes blink-text {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .hero-title {
+            font-family: var(--font-display);
+            font-size: 36px;
+            font-weight: 900;
+            color: var(--green-primary);
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            line-height: 1.2;
+            margin-bottom: 8px;
+            text-shadow: 0 0 30px rgba(0, 255, 65, 0.3);
+        }
+
+        .hero-subtitle {
+            font-family: var(--font-display);
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--blue-radar);
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            margin-bottom: 24px;
+        }
+
+        .hero-meta {
+            font-family: var(--font-tech);
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .hero-meta .label {
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            min-width: 100px;
+        }
+
+        .hero-meta .value {
+            color: var(--green-dim);
+        }
+
+        .hero-overview {
+            margin-top: 28px;
+            padding: 20px;
+            background: rgba(0, 255, 65, 0.03);
+            border: 1px solid var(--green-dark);
+            border-left: 3px solid var(--green-primary);
+            font-size: 13px;
+            line-height: 1.8;
+            color: var(--text-primary);
+            position: relative;
+        }
+
+        .hero-overview::before {
+            content: '>';
+            position: absolute;
+            left: -18px;
+            top: 20px;
+            color: var(--green-primary);
+            font-weight: bold;
+            animation: blink-cursor 1s infinite;
+        }
+
+        @keyframes blink-cursor {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        .typing-text {
+            overflow: hidden;
+            border-right: 2px solid var(--green-primary);
+            white-space: normal;
+            animation: typing-cursor 0.7s step-end infinite;
+        }
+
+        @keyframes typing-cursor {
+            50% { border-color: transparent; }
+        }
+
+        /* RADAR MODULE */
+        .radar-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .radar {
+            width: 360px;
+            height: 360px;
+            border-radius: 50%;
+            border: 2px solid var(--green-dark);
+            position: relative;
+            background: radial-gradient(circle, rgba(0, 255, 65, 0.02) 0%, transparent 70%);
+            overflow: hidden;
+        }
+
+        .radar::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            border-radius: 50%;
+            border: 1px solid rgba(0, 255, 65, 0.1);
+        }
+
+        .radar-ring {
+            position: absolute;
+            border-radius: 50%;
+            border: 1px solid rgba(0, 255, 65, 0.08);
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .radar-ring:nth-child(1) { width: 75%; height: 75%; }
+        .radar-ring:nth-child(2) { width: 50%; height: 50%; }
+        .radar-ring:nth-child(3) { width: 25%; height: 25%; }
+
+        .radar-line-h, .radar-line-v {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .radar-line-h {
+            width: 100%; height: 1px;
+            background: rgba(0, 255, 65, 0.08);
+        }
+
+        .radar-line-v {
+            width: 1px; height: 100%;
+            background: rgba(0, 255, 65, 0.08);
+        }
+
+        .radar-sweep {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            border-radius: 50%;
+            animation: sweep 4s linear infinite;
+        }
+
+        .radar-sweep::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 50%;
+            width: 50%; height: 50%;
+            background: conic-gradient(
+                from 0deg,
+                transparent 0deg,
+                rgba(0, 255, 65, 0.25) 40deg,
+                transparent 80deg
+            );
+            transform-origin: bottom left;
+            border-radius: 100% 0 0 0;
+        }
+
+        @keyframes sweep {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .radar-center-dot {
+            position: absolute;
+            top: 50%; left: 50%;
+            width: 8px; height: 8px;
+            background: var(--green-primary);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 12px var(--green-primary), 0 0 24px rgba(0, 255, 65, 0.3);
+        }
+
+        .radar-blip {
+            position: absolute;
+            width: 6px; height: 6px;
+            background: var(--red-alert);
+            border-radius: 50%;
+            box-shadow: 0 0 8px var(--red-alert);
+            animation: blip-pulse 2s infinite;
+        }
+
+        .radar-blip:nth-child(7) { top: 30%; left: 65%; animation-delay: 0.3s; }
+        .radar-blip:nth-child(8) { top: 60%; left: 25%; animation-delay: 0.8s; }
+        .radar-blip:nth-child(9) { top: 22%; left: 38%; animation-delay: 1.4s; }
+
+        @keyframes blip-pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.3; transform: scale(1.5); }
+        }
+
+        .radar-label {
+            position: absolute;
+            font-family: var(--font-tech);
+            font-size: 9px;
+            color: var(--green-dim);
+            letter-spacing: 1px;
+        }
+
+        .radar-label.top { top: -22px; left: 50%; transform: translateX(-50%); }
+        .radar-label.bottom { bottom: -22px; left: 50%; transform: translateX(-50%); }
+        .radar-label.left { left: -28px; top: 50%; transform: translateY(-50%); }
+        .radar-label.right { right: -28px; top: 50%; transform: translateY(-50%); }
+
+        /* ============================================================
+           HARDWARE ARSENAL SECTION
+           ============================================================ */
+        section {
+            padding: 80px 0;
+        }
+
+        .hardware-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+            gap: 24px;
+        }
+
+        .hw-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            padding: 28px;
+            position: relative;
+            transition: all 0.4s ease;
+            overflow: hidden;
+        }
+
+        .hw-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 2px;
+            background: linear-gradient(90deg, transparent, var(--green-primary), transparent);
+            opacity: 0;
+            transition: opacity 0.4s ease;
+        }
+
+        .hw-card:hover {
+            background: var(--bg-card-hover);
+            border-color: var(--border-glow);
+            box-shadow: 0 0 30px rgba(0, 255, 65, 0.05), inset 0 0 30px rgba(0, 255, 65, 0.02);
+            transform: translateY(-2px);
+        }
+
+        .hw-card:hover::before {
+            opacity: 1;
+        }
+
+        .hw-card-header {
+            display: flex;
+            align-items: flex-start;
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+
+        .hw-icon {
+            width: 48px;
+            height: 48px;
+            border: 1px solid var(--green-dark);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            flex-shrink: 0;
+            background: rgba(0, 255, 65, 0.03);
+        }
+
+        .hw-card-title {
+            font-family: var(--font-display);
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--green-primary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 4px;
+        }
+
+        .hw-card-model {
+            font-family: var(--font-tech);
+            font-size: 10px;
+            color: var(--text-dim);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .hw-card-desc {
+            font-size: 12px;
+            color: var(--text-secondary);
+            line-height: 1.8;
+        }
+
+        .hw-card-specs {
+            margin-top: 14px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .spec-badge {
+            font-family: var(--font-tech);
+            font-size: 9px;
+            color: var(--blue-radar);
+            border: 1px solid rgba(0, 200, 255, 0.2);
+            padding: 3px 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            background: rgba(0, 200, 255, 0.05);
+        }
+
+        /* ============================================================
+           SYSTEM ARCHITECTURE SECTION
+           ============================================================ */
+        .architecture-flow {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 0;
+            position: relative;
+        }
+
+        .phase-block {
+            display: grid;
+            grid-template-columns: 80px 1fr;
+            gap: 32px;
+            padding: 32px 0;
+            position: relative;
+        }
+
+        .phase-block:not(:last-child) {
+            border-bottom: 1px solid rgba(0, 255, 65, 0.05);
+        }
+
+        .phase-indicator {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+        }
+
+        .phase-number {
+            width: 52px;
+            height: 52px;
+            border: 2px solid var(--green-dark);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: var(--font-display);
+            font-size: 18px;
+            font-weight: 800;
+            color: var(--green-primary);
+            position: relative;
+            z-index: 2;
+            background: var(--bg-primary);
+            transition: all 0.4s ease;
+        }
+
+        .phase-block:hover .phase-number {
+            box-shadow: 0 0 20px rgba(0, 255, 65, 0.2);
+            border-color: var(--green-primary);
+        }
+
+        .phase-connector {
+            width: 2px;
+            flex: 1;
+            background: linear-gradient(180deg, var(--green-dark), transparent);
+            margin-top: 8px;
+        }
+
+        .phase-content {
+            padding-top: 4px;
+        }
+
+        .phase-label {
+            font-family: var(--font-tech);
+            font-size: 10px;
+            color: var(--blue-radar);
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            margin-bottom: 6px;
+        }
+
+        .phase-title {
+            font-family: var(--font-display);
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--text-primary);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 16px;
+        }
+
+        .phase-desc {
+            font-size: 13px;
+            color: var(--text-secondary);
+            line-height: 1.9;
+            max-width: 800px;
+        }
+
+        .phase-desc .highlight {
+            color: var(--green-primary);
+            font-weight: 600;
+        }
+
+        .phase-desc .highlight-blue {
+            color: var(--blue-radar);
+            font-weight: 600;
+        }
+
+        .phase-desc .highlight-red {
+            color: var(--red-alert);
+            font-weight: 600;
+        }
+
+        .phase-detail-box {
+            margin-top: 16px;
+            padding: 14px 18px;
+            background: rgba(0, 200, 255, 0.03);
+            border: 1px solid rgba(0, 200, 255, 0.1);
+            border-left: 3px solid var(--blue-radar);
+            font-size: 11px;
+            color: var(--blue-radar);
+            font-family: var(--font-tech);
+            line-height: 1.8;
+        }
+
+        /* ============================================================
+           CODE SNIPPETS SECTION
+           ============================================================ */
+        .code-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 32px;
+        }
+
+        .terminal-window {
+            background: #0c0c12;
+            border: 1px solid var(--border-color);
+            overflow: hidden;
+            position: relative;
+        }
+
+        .terminal-window:hover {
+            border-color: var(--border-glow);
+            box-shadow: 0 0 40px rgba(0, 255, 65, 0.06);
+        }
+
+        .terminal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 16px;
+            background: #080810;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .terminal-dots {
+            display: flex;
+            gap: 6px;
+        }
+
+        .terminal-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        .terminal-dot.red { background: #ff5f56; }
+        .terminal-dot.yellow { background: #ffbd2e; }
+        .terminal-dot.green { background: #27c93f; }
+
+        .terminal-title {
+            font-family: var(--font-tech);
+            font-size: 10px;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .terminal-actions {
+            font-family: var(--font-tech);
+            font-size: 9px;
+            color: var(--text-dim);
+        }
+
+        .terminal-body {
+            padding: 20px 24px;
+            overflow-x: auto;
+        }
+
+        .terminal-body pre {
+            font-family: var(--font-mono);
+            font-size: 12px;
+            line-height: 1.8;
+            color: var(--text-secondary);
+            white-space: pre;
+            tab-size: 4;
+        }
+
+        .terminal-body .comment {
+            color: #4a5568;
+            font-style: italic;
+        }
+
+        .terminal-body .keyword {
+            color: #c792ea;
+        }
+
+        .terminal-body .function {
+            color: #82aaff;
+        }
+
+        .terminal-body .string {
+            color: #c3e88d;
+        }
+
+        .terminal-body .variable {
+            color: #f78c6c;
+        }
+
+        .terminal-body .number {
+            color: #f78c6c;
+        }
+
+        .terminal-body .operator {
+            color: #89ddff;
+        }
+
+        .terminal-body .object {
+            color: #ffcb6b;
+        }
+
+        .terminal-body .type {
+            color: #00ff41;
+        }
+
+        .terminal-body .prompt {
+            color: var(--green-primary);
+        }
+
+        .code-label {
+            font-family: var(--font-tech);
+            font-size: 10px;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .code-label .lang-badge {
+            color: var(--green-primary);
+            border: 1px solid var(--green-dark);
+            padding: 2px 8px;
+            font-size: 9px;
+            background: var(--green-subtle);
+        }
+
+        /* ============================================================
+           THREAT LEVEL DISPLAY BAR
+           ============================================================ */
+        .threat-display {
+            margin: 60px 0;
+            padding: 32px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .threat-display::after {
+            content: '';
+            position: absolute;
+            top: 0; left: -100%;
+            width: 100%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(0, 255, 65, 0.03), transparent);
+            animation: scan-bar 4s linear infinite;
+        }
+
+        @keyframes scan-bar {
+            0% { left: -100%; }
+            100% { left: 100%; }
+        }
+
+        .threat-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 24px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .threat-item {
+            text-align: center;
+            padding: 20px;
+            border: 1px solid var(--border-color);
+            background: rgba(0, 0, 0, 0.3);
+            transition: all 0.3s ease;
+        }
+
+        .threat-item:hover {
+            transform: scale(1.02);
+        }
+
+        .threat-item.clear {
+            border-color: rgba(0, 255, 65, 0.2);
+        }
+
+        .threat-item.unknown {
+            border-color: rgba(255, 171, 0, 0.2);
+        }
+
+        .threat-item.threat {
+            border-color: rgba(255, 23, 68, 0.2);
+        }
+
+        .threat-status {
+            font-family: var(--font-display);
+            font-size: 20px;
+            font-weight: 800;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        .threat-item.clear .threat-status { color: var(--green-primary); text-shadow: 0 0 20px rgba(0, 255, 65, 0.4); }
+        .threat-item.unknown .threat-status { color: var(--amber-warning); text-shadow: 0 0 20px rgba(255, 171, 0, 0.4); }
+        .threat-item.threat .threat-status { color: var(--red-alert); text-shadow: 0 0 20px rgba(255, 23, 68, 0.4); animation: threat-flash 0.8s infinite; }
+
+        @keyframes threat-flash {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+
+        .threat-desc {
+            font-family: var(--font-tech);
+            font-size: 10px;
+            color: var(--text-dim);
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .threat-indicator {
+            width: 40px;
+            height: 4px;
+            margin: 12px auto 0;
+            border-radius: 2px;
+        }
+
+        .threat-item.clear .threat-indicator { background: var(--green-primary); box-shadow: 0 0 10px var(--green-primary); }
+        .threat-item.unknown .threat-indicator { background: var(--amber-warning); box-shadow: 0 0 10px var(--amber-warning); }
+        .threat-item.threat .threat-indicator { background: var(--red-alert); box-shadow: 0 0 10px var(--red-alert); animation: threat-flash 0.8s infinite; }
+
+        /* ============================================================
+           CLASSIFIED NOTICE / DISCLAIMER SECTION
+           ============================================================ */
+        .classified-section {
+            padding: 80px 0 40px;
+        }
+
+        .classified-outer {
+            border: 1px solid rgba(255, 23, 68, 0.15);
+            background: var(--bg-card);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .classified-outer::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 3px;
+            background: linear-gradient(90deg, transparent, var(--red-alert), var(--amber-warning), var(--red-alert), transparent);
+            animation: classified-scan 3s linear infinite;
+        }
+
+        @keyframes classified-scan {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+
+        .classified-outer::after {
+            content: '';
+            position: absolute;
+            bottom: 0; left: 0;
+            width: 100%; height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(255, 23, 68, 0.3), transparent);
+        }
+
+        .classified-banner {
+            background: rgba(255, 23, 68, 0.06);
+            border-bottom: 1px solid rgba(255, 23, 68, 0.1);
+            padding: 12px 28px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .classified-banner-label {
+            font-family: var(--font-display);
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--red-alert);
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            animation: blink-text 1.5s infinite;
+        }
+
+        .classified-banner-label .cls-icon {
+            width: 8px;
+            height: 8px;
+            background: var(--red-alert);
+            box-shadow: 0 0 8px var(--red-alert);
+            border-radius: 50;
+            animation: pulse-dot 1.5s infinite;
+        }
+
+        .classified-banner-right {
+            font-family: var(--font-tech);
+            font-size: 9px;
+            color: var(--text-dim);
+            letter-spacing: 2px;
+        }
+
+        .classified-body {
+            padding: 36px 32px;
+        }
+
+        .classified-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 32px;
+        }
+
+        .classified-card {
+            padding: 24px;
+            border: 1px solid var(--border-color);
+            background: rgba(0, 0, 0, 0.2);
+            position: relative;
+        }
+
+        .classified-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0;
+            width: 3px; height: 100%;
+        }
+
+        .classified-card.trial::before {
+            background: var(--green-primary);
+            box-shadow: 0 0 10px rgba(0, 255, 65, 0.3);
+        }
+
+        .classified-card.defense::before {
+            background: var(--red-alert);
+            box-shadow: 0 0 10px rgba(255, 23, 68, 0.3);
+        }
+
+        .classified-card-label {
+            font-family: var(--font-tech);
+            font-size: 9px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+        }
+
+        .classified-card.trial .classified-card-label {
+            color: var(--green-primary);
+        }
+
+        .classified-card.defense .classified-card-label {
+            color: var(--red-alert);
+        }
+
+        .classified-card-title {
+            font-family: var(--font-display);
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--text-primary);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 16px;
+        }
+
+        .classified-card-desc {
+            font-size: 12px;
+            color: var(--text-secondary);
+            line-height: 1.9;
+        }
+
+        .classified-points {
+            margin-top: 18px;
+            list-style: none;
+        }
+
+        .classified-points li {
+            font-family: var(--font-tech);
+            font-size: 11px;
+            color: var(--text-secondary);
+            padding: 6px 0;
+            padding-left: 20px;
+            position: relative;
+            line-height: 1.6;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+        }
+
+        .classified-points li:last-child {
+            border-bottom: none;
+        }
+
+        .classified-points li::before {
+            content: '▸';
+            position: absolute;
+            left: 0;
+            font-size: 10px;
+        }
+
+        .classified-card.trial .classified-points li::before {
+            color: var(--green-primary);
+        }
+
+        .classified-card.defense .classified-points li::before {
+            color: var(--red-alert);
+        }
+
+        .redacted-block {
+            margin-top: 18px;
+            padding: 14px 18px;
+            background: rgba(255, 23, 68, 0.04);
+            border: 1px dashed rgba(255, 23, 68, 0.2);
+        }
+
+        .redacted-line {
+            font-family: var(--font-tech);
+            font-size: 11px;
+            color: var(--text-dim);
+            margin-bottom: 4px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .redacted-line .bar {
+            display: inline-block;
+            height: 10px;
+            background: rgba(255, 23, 68, 0.15);
+            border-radius: 1px;
+        }
+
+        .redacted-line .bar.w1 { width: 80px; }
+        .redacted-line .bar.w2 { width: 120px; }
+        .redacted-line .bar.w3 { width: 60px; }
+        .redacted-line .bar.w4 { width: 150px; }
+        .redacted-line .bar.w5 { width: 100px; }
+
+        .classified-footer-note {
+            margin-top: 28px;
+            padding: 16px 24px;
+            border: 1px solid rgba(255, 171, 0, 0.15);
+            background: rgba(255, 171, 0, 0.03);
+            font-family: var(--font-tech);
+            font-size: 11px;
+            color: var(--amber-warning);
+            line-height: 1.8;
+            text-align: center;
+        }
+
+        @media (max-width: 900px) {
+            .classified-grid { grid-template-columns: 1fr; }
+        }
+
+        /* ============================================================
+           FOOTER
+           ============================================================ */
+        .footer {
+            padding: 40px 24px;
+            text-align: center;
+            border-top: 1px solid var(--border-color);
+            margin-top: 40px;
+            position: relative;
+        }
+
+        .footer::before {
+            content: '';
+            position: absolute;
+            top: -1px; left: 0;
+            width: 100%;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--green-dark), transparent);
+        }
+
+        .footer-main {
+            font-family: var(--font-display);
+            font-size: 12px;
+            color: var(--text-secondary);
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            margin-bottom: 12px;
+        }
+
+        .footer-main .name {
+            color: var(--green-primary);
+            font-weight: 700;
+        }
+
+        .footer-sub {
+            font-family: var(--font-tech);
+            font-size: 10px;
+            color: var(--text-dim);
+            letter-spacing: 2px;
+        }
+
+        .footer-decoration {
+            margin-top: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+        }
+
+        .footer-line {
+            width: 60px;
+            height: 1px;
+            background: var(--green-dark);
+        }
+
+        .footer-diamond {
+            width: 6px;
+            height: 6px;
+            border: 1px solid var(--green-dim);
+            transform: rotate(45deg);
+        }
+
+        /* ============================================================
+           SCROLL-IN ANIMATIONS
+           ============================================================ */
+        .reveal {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: opacity 0.8s ease, transform 0.8s ease;
+        }
+
+        .reveal.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* ============================================================
+           GLOWING BORDER ANIMATION
+           ============================================================ */
+        .glow-border {
+            position: relative;
+        }
+
+        .glow-border::after {
+            content: '';
+            position: absolute;
+            top: -1px; left: -1px;
+            right: -1px; bottom: -1px;
+            background: linear-gradient(45deg, transparent 40%, var(--green-primary) 50%, transparent 60%);
+            background-size: 400% 400%;
+            z-index: -1;
+            opacity: 0;
+            animation: glow-rotate 3s linear infinite;
+            transition: opacity 0.4s ease;
+        }
+
+        .glow-border:hover::after {
+            opacity: 0.3;
+        }
+
+        @keyframes glow-rotate {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* ============================================================
+           DATA STREAM ANIMATION
+           ============================================================ */
+        .data-stream {
+            position: absolute;
+            right: 0;
+            top: 0;
+            width: 200px;
+            height: 100%;
+            overflow: hidden;
+            opacity: 0.06;
+            pointer-events: none;
+        }
+
+        .data-col {
+            position: absolute;
+            top: -100%;
+            font-family: var(--font-tech);
+            font-size: 10px;
+            color: var(--green-primary);
+            line-height: 1.5;
+            animation: data-fall linear infinite;
+            white-space: nowrap;
+        }
+
+        @keyframes data-fall {
+            0% { top: -100%; }
+            100% { top: 100%; }
+        }
+
+        /* ============================================================
+           RESPONSIVE DESIGN
+           ============================================================ */
+        @media (max-width: 900px) {
+            .hero-grid { grid-template-columns: 1fr; gap: 40px; }
+            .radar-container { order: -1; }
+            .radar { width: 260px; height: 260px; }
+            .hero-title { font-size: 26px; }
+            .hardware-grid { grid-template-columns: 1fr; }
+            .threat-grid { grid-template-columns: 1fr; }
+            .phase-block { grid-template-columns: 50px 1fr; gap: 20px; }
+            .nav-bar { flex-wrap: wrap; height: auto; padding: 8px 12px; }
+            .nav-bar a { padding: 6px 10px; font-size: 9px; }
+            .section-title { font-size: 16px; }
+        }
+
+        @media (max-width: 600px) {
+            .status-bar { padding: 0 12px; font-size: 9px; }
+            .main-content { padding-left: 12px; padding-right: 12px; }
+            .hero-title { font-size: 20px; }
+            .radar { width: 200px; height: 200px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- GRID BACKGROUND -->
+    <div class="grid-bg"></div>
+
+    <!-- FLOATING PARTICLES -->
+    <div class="particles" id="particles"></div>
+
+    <!-- ============================================================
+         STATUS BAR
+         ============================================================ -->
+    <div class="status-bar" id="status-bar">
+        <div class="left">
+            <div class="status-indicator">
+                <div class="status-dot"></div>
+                <span>SYSTEM ONLINE</span>
+            </div>
+            <span style="color: var(--text-dim);">|</span>
+            <span>ECE249 // DEFENSE MODULE</span>
+        </div>
+        <div class="right">
+            <span>SEC-LEVEL: <span style="color: var(--red-alert);">CLASSIFIED</span></span>
+            <span style="color: var(--text-dim);">|</span>
+            <span id="live-clock">00:00:00</span>
+        </div>
+    </div>
+
+    <!-- ============================================================
+         NAVIGATION BAR
+         ============================================================ -->
+    <nav class="nav-bar" id="navbar">
+        <a href="#hero">&#9670; Overview</a>
+        <a href="#hardware">&#9670; Hardware</a>
+        <a href="#architecture">&#9670; Architecture</a>
+        <a href="#threat-matrix">&#9670; Threat Matrix</a>
+        <a href="#code">&#9670; Source Code</a>
+        <a href="#footer">&#9670; Intel</a>
+    </nav>
+
+    <!-- ============================================================
+         MAIN CONTENT
+         ============================================================ -->
+    <main class="main-content">
+
+        <!-- ==========================
+             HERO SECTION
+             ========================== -->
+        <section class="hero" id="hero">
+            <div class="hero-grid">
+                <div class="hero-content reveal">
+                    <div class="hero-classification">
+                        <div class="status-dot red"></div>
+                        &#9608;&#9608; CLASSIFIED PROJECT FILE &#9608;&#9608;
+                    </div>
+                    <h1 class="hero-title">Automated Criminal<br>Face Detection &amp;<br>Threat Alert System</h1>
+                    <div class="hero-subtitle">ECE249 Engineering Project</div>
+
+                    <div class="hero-meta">
+                        <span class="label">Operator:</span>
+                        <span class="value">Roopesh Ram Varma Kosuri</span>
+                    </div>
+                    <div class="hero-meta">
+                        <span class="label">Designation:</span>
+                        <span class="value">B.Tech CSE (AI &amp; ML)</span>
+                    </div>
+                    <div class="hero-meta">
+                        <span class="label">Base:</span>
+                        <span class="value">Lovely Professional University (LPU)</span>
+                    </div>
+                    <div class="hero-meta">
+                        <span class="label">Status:</span>
+                        <span class="value" style="color: var(--green-primary);">&#9679; OPERATIONAL</span>
+                    </div>
+
+                    <div class="hero-overview">
+                        <div class="typing-text" id="typing-output"></div>
+                    </div>
+                </div>
+
+                <div class="radar-container reveal">
+                    <div class="radar">
+                        <div class="radar-ring"></div>
+                        <div class="radar-ring"></div>
+                        <div class="radar-ring"></div>
+                        <div class="radar-line-h"></div>
+                        <div class="radar-line-v"></div>
+                        <div class="radar-sweep"></div>
+                        <div class="radar-blip"></div>
+                        <div class="radar-blip"></div>
+                        <div class="radar-blip"></div>
+                        <div class="radar-center-dot"></div>
+                        <span class="radar-label top">000°</span>
+                        <span class="radar-label bottom">180°</span>
+                        <span class="radar-label left">270°</span>
+                        <span class="radar-label right">090°</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==========================
+             HARDWARE ARSENAL SECTION
+             ========================== -->
+        <section id="hardware">
+            <div class="section-header reveal">
+                <span class="section-tag">SEC-02</span>
+                <h2 class="section-title">The Hardware Arsenal</h2>
+                <div class="section-line"></div>
+            </div>
+
+            <div class="hardware-grid">
+
+                <!-- ESP32-CAM -->
+                <div class="hw-card glow-border reveal">
+                    <div class="hw-card-header">
+                        <div class="hw-icon">📷</div>
+                        <div>
+                            <div class="hw-card-title">ESP32-CAM</div>
+                            <div class="hw-card-model">w/ OV3660 3MP Lens Module</div>
+                        </div>
+                    </div>
+                    <div class="hw-card-desc">
+                        The remote reconnaissance eye of the system. The ESP32-CAM module acts as a dedicated visual sensor unit, mounting the high-resolution OV3660 3-megapixel camera lens to capture crisp, detailed imagery under varying conditions. It continuously captures raw JPEG image arrays at frame-level intervals and transmits the byte stream over a hardwired serial data connection directly to the host laptop for AI processing. By offloading all computation to the Python backend, the ESP32-CAM operates purely as a lightweight, low-power acquisition node — maximizing frame throughput and minimizing onboard resource consumption.
+                    </div>
+                    <div class="hw-card-specs">
+                        <span class="spec-badge">3MP Sensor</span>
+                        <span class="spec-badge">JPEG Encoding</span>
+                        <span class="spec-badge">Serial TX</span>
+                        <span class="spec-badge">115200 Baud</span>
+                    </div>
+                </div>
+
+                <!-- Arduino Uno R3 -->
+                <div class="hw-card glow-border reveal">
+                    <div class="hw-card-header">
+                        <div class="hw-icon">🔧</div>
+                        <div>
+                            <div class="hw-card-title">Arduino Uno R3</div>
+                            <div class="hw-card-model">ATmega328P Microcontroller</div>
+                        </div>
+                    </div>
+                    <div class="hw-card-desc">
+                        The physical alert controller and actuator brain. The Arduino Uno R3, powered by the ATmega328P microcontroller, listens continuously on its serial RX line for threat-status commands dispatched by the Python AI backend. Upon receiving a classified status string — "CLEAR", "UNKNOWN", or "THREAT" — it instantly parses the command and triggers the corresponding hardware response: illuminating indicator LEDs, driving the buzzer alarm at a calibrated 1000Hz tone, and updating the OLED display with real-time status readouts. It operates as a reliable, deterministic execution layer that bridges digital intelligence with physical-world alerting.
+                    </div>
+                    <div class="hw-card-specs">
+                        <span class="spec-badge">ATmega328P</span>
+                        <span class="spec-badge">9600 Baud RX</span>
+                        <span class="spec-badge">GPIO Control</span>
+                        <span class="spec-badge">I2C Bus</span>
+                    </div>
+                </div>
+
+                <!-- FTDI Programmer -->
+                <div class="hw-card glow-border reveal">
+                    <div class="hw-card-header">
+                        <div class="hw-icon">🔌</div>
+                        <div>
+                            <div class="hw-card-title">FTDI FT232RL</div>
+                            <div class="hw-card-model">USB to TTL Serial Programmer</div>
+                        </div>
+                    </div>
+                    <div class="hw-card-desc">
+                        The critical bridge interface between the host machine and the ESP32-CAM. The FTDI FT232RL USB-to-TTL converter chip serves a dual-purpose role: first, it provides the programming interface to flash firmware onto the ESP32-CAM module, and second, it establishes a dedicated, high-speed serial data lane for continuous real-time image byte-stream transmission during live operation. Operating at 115200 baud, it ensures zero-dropout data flow from the camera sensor to the Python processing pipeline, bypassing the latency and security vulnerabilities inherent to Wi-Fi-based image transfer.
+                    </div>
+                    <div class="hw-card-specs">
+                        <span class="spec-badge">FT232RL Chip</span>
+                        <span class="spec-badge">USB ↔ TTL</span>
+                        <span class="spec-badge">115200 Baud</span>
+                        <span class="spec-badge">Dual-Purpose</span>
+                    </div>
+                </div>
+
+                <!-- OLED Display -->
+                <div class="hw-card glow-border reveal">
+                    <div class="hw-card-header">
+                        <div class="hw-icon">🖥️</div>
+                        <div>
+                            <div class="hw-card-title">I2C OLED Display</div>
+                            <div class="hw-card-model">0.96" SSD1306 128×64</div>
+                        </div>
+                    </div>
+                    <div class="hw-card-desc">
+                        The system's real-time tactical heads-up display. This compact 0.96-inch OLED panel, driven by the SSD1306 controller over the I2C protocol, provides immediate visual feedback of the current system state. The display cycles through three operational readouts: <strong style="color:var(--green-primary)">"AWAITING SCAN"</strong> during idle standby, <strong style="color:var(--green-primary)">"CLEAR"</strong> when no threats are identified, and <strong style="color:var(--red-alert)">"THREAT DETECTED"</strong> when a positive criminal face match is confirmed. Its crisp, high-contrast monochrome output ensures legibility across all ambient lighting conditions.
+                    </div>
+                    <div class="hw-card-specs">
+                        <span class="spec-badge">SSD1306</span>
+                        <span class="spec-badge">128×64 px</span>
+                        <span class="spec-badge">I2C Protocol</span>
+                        <span class="spec-badge">Monochrome</span>
+                    </div>
+                </div>
+
+                <!-- Buzzer & LEDs -->
+                <div class="hw-card glow-border reveal">
+                    <div class="hw-card-header">
+                        <div class="hw-icon">🚨</div>
+                        <div>
+                            <div class="hw-card-title">Alert Subsystem</div>
+                            <div class="hw-card-model">5V Active Buzzer + LED Array</div>
+                        </div>
+                    </div>
+                    <div class="hw-card-desc">
+                        The final line of physical alert output. The alarm subsystem comprises a 5V active piezoelectric buzzer and a dual-LED indicator array (Red and Green). In <strong style="color:var(--green-primary)">CLEAR</strong> status, the green LED illuminates steadily, confirming safe conditions. When a <strong style="color:var(--red-alert)">THREAT</strong> is detected, the system immediately switches to full alert mode: the red LED begins rapid-flash pulsing, the buzzer emits a piercing 1000Hz alarm tone, and all visual indicators shift to emergency stance. This multi-sensory alert ensures that operators are instantly notified through both auditory and visual channels.
+                    </div>
+                    <div class="hw-card-specs">
+                        <span class="spec-badge">5V Piezo</span>
+                        <span class="spec-badge">1000Hz Tone</span>
+                        <span class="spec-badge">Red LED</span>
+                        <span class="spec-badge">Green LED</span>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ==========================
+             SYSTEM ARCHITECTURE SECTION
+             ========================== -->
+        <section id="architecture">
+            <div class="section-header reveal">
+                <span class="section-tag">SEC-03</span>
+                <h2 class="section-title">System Architecture — Split-Brain Design</h2>
+                <div class="section-line"></div>
+            </div>
+
+            <div class="architecture-flow">
+
+                <!-- Phase 1 -->
+                <div class="phase-block reveal">
+                    <div class="phase-indicator">
+                        <div class="phase-number">01</div>
+                        <div class="phase-connector"></div>
+                    </div>
+                    <div class="phase-content">
+                        <div class="phase-label">Phase 1 — Acquisition Layer</div>
+                        <h3 class="phase-title">Video Streaming</h3>
+                        <div class="phase-desc">
+                            The <span class="highlight">ESP32-CAM</span> module continuously captures high-resolution frames using its <span class="highlight">OV3660 3MP</span> lens and transmits the raw JPEG byte arrays over a <span class="highlight-blue">hardwired Serial connection</span> operating at <span class="highlight-blue">115200 baud</span>, routed through the <span class="highlight">FTDI FT232RL</span> USB-to-TTL converter directly to the host laptop.
+                        </div>
+                        <div class="phase-detail-box">
+                            <strong>&#9656; WHY WIRED SERIAL OVER WI-FI?</strong><br>
+                            A wired serial link was deliberately chosen over Wi-Fi streaming for two critical reasons: (1) <strong>Zero Latency</strong> — wired UART communication eliminates the variable packet delays, buffering, and handshake overhead inherent to wireless protocols, ensuring frame data arrives in real-time without jitter; (2) <strong>High Security</strong> — a physical serial connection prevents wireless interception, packet sniffing, or man-in-the-middle attacks, making the data channel inherently tamper-proof. In a security-critical surveillance system, these advantages are non-negotiable.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Phase 2 -->
+                <div class="phase-block reveal">
+                    <div class="phase-indicator">
+                        <div class="phase-number">02</div>
+                        <div class="phase-connector"></div>
+                    </div>
+                    <div class="phase-content">
+                        <div class="phase-label">Phase 2 — Intelligence Layer</div>
+                        <h3 class="phase-title">The AI Brain (Python / Laptop)</h3>
+                        <div class="phase-desc">
+                            On the host machine, a <span class="highlight">Python</span> script running <span class="highlight-blue">OpenCV</span> and the <span class="highlight-blue">face_recognition</span> library (powered by <span class="highlight">dlib's</span> deep learning models) receives the incoming serial byte stream, reconstructs the raw bytes into valid JPEG frames, and decodes each frame into a processable image array. The system then scans each frame for human faces using <span class="highlight-blue">HOG-based face detection</span> or an optional CNN model.<br><br>
+                            When faces are detected, the AI engine extracts a <span class="highlight">128-dimensional face encoding vector</span> for each detected face and compares it against a <span class="highlight-red">pre-loaded database of known criminal face encodings</span>. The matching algorithm uses a <span class="highlight-red">strictness tolerance of 0.5</span> — a deliberately tight threshold that minimizes false positives while maintaining high recall on true matches. Multiple criminal profiles can be loaded simultaneously, allowing the system to scan against an entire threat database in a single frame cycle.
+                        </div>
+                        <div class="phase-detail-box">
+                            <strong>&#9656; FACE ENCODING PIPELINE:</strong><br>
+                            Raw JPEG → OpenCV Decode → RGB Conversion → HOG Face Localization → 128-D Encoding Extraction → Euclidean Distance Comparison (threshold ≤ 0.5) → Classification (CLEAR / UNKNOWN / THREAT)
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Phase 3 -->
+                <div class="phase-block reveal">
+                    <div class="phase-indicator">
+                        <div class="phase-number">03</div>
+                        <div class="phase-connector"></div>
+                    </div>
+                    <div class="phase-content">
+                        <div class="phase-label">Phase 3 — Command Layer</div>
+                        <h3 class="phase-title">The Hardware Trigger</h3>
+                        <div class="phase-desc">
+                            After the AI brain completes its face analysis, the Python script calculates the final operational status for the current frame: <span class="highlight">"CLEAR"</span> (no faces or only known-safe faces detected), <span class="highlight" style="color:var(--amber-warning)">"UNKNOWN"</span> (unrecognized face detected, not in criminal database), or <span class="highlight-red">"THREAT"</span> (positive match against a criminal encoding). This status string is then immediately transmitted as a plaintext serial command down a <span class="highlight-blue">second, independent Serial connection</span> operating at <span class="highlight-blue">9600 baud</span> to the <span class="highlight">Arduino Uno R3</span>.
+                        </div>
+                        <div class="phase-detail-box">
+                            <strong>&#9656; DUAL-SERIAL ARCHITECTURE:</strong><br>
+                            The system maintains two completely independent serial channels — one at 115200 baud for high-speed camera data ingress, and one at 9600 baud for command egress to the Arduino. This split prevents data collision and allows simultaneous, full-duplex operation of the acquisition and response pipelines.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Phase 4 -->
+                <div class="phase-block reveal">
+                    <div class="phase-indicator">
+                        <div class="phase-number">04</div>
+                    </div>
+                    <div class="phase-content">
+                        <div class="phase-label">Phase 4 — Response Layer</div>
+                        <h3 class="phase-title">Physical Output</h3>
+                        <div class="phase-desc">
+                            The <span class="highlight">Arduino Uno R3</span> continuously monitors its serial RX buffer for incoming status commands. Upon receiving a complete status string, it immediately parses the payload and executes the corresponding physical response protocol:<br><br>
+                            &#9679; <span class="highlight">"CLEAR"</span> → Green LED ON, Red LED OFF, Buzzer SILENT, OLED displays <span style="color:var(--green-primary)">"ALL CLEAR"</span><br>
+                            &#9679; <span class="highlight" style="color:var(--amber-warning)">"UNKNOWN"</span> → Amber caution mode, OLED displays <span style="color:var(--amber-warning)">"UNKNOWN FACE"</span><br>
+                            &#9679; <span class="highlight-red">"THREAT"</span> → <span class="highlight-red">Red LED RAPID FLASH</span>, buzzer pulses a piercing <span class="highlight-red">1000Hz alarm tone</span>, OLED displays <span style="color:var(--red-alert)">"⚠ THREAT DETECTED ⚠"</span>
+                        </div>
+                        <div class="phase-detail-box">
+                            <strong>&#9656; RESPONSE LATENCY:</strong><br>
+                            From face detection to physical alarm trigger, the entire pipeline executes in under 200ms — enabling near-instantaneous threat response in real-world deployment scenarios.
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ==========================
+             THREAT MATRIX DISPLAY
+             ========================== -->
+        <section id="threat-matrix">
+            <div class="section-header reveal">
+                <span class="section-tag">SEC-04</span>
+                <h2 class="section-title">Threat Classification Matrix</h2>
+                <div class="section-line"></div>
+            </div>
+
+            <div class="threat-display reveal">
+                <div class="threat-grid">
+                    <div class="threat-item clear">
+                        <div class="threat-status">CLEAR</div>
+                        <div class="threat-desc">No hostile targets in frame</div>
+                        <div class="threat-indicator"></div>
+                    </div>
+                    <div class="threat-item unknown">
+                        <div class="threat-status">UNKNOWN</div>
+                        <div class="threat-desc">Unidentified face — not in database</div>
+                        <div class="threat-indicator"></div>
+                    </div>
+                    <div class="threat-item threat">
+                        <div class="threat-status">THREAT</div>
+                        <div class="threat-desc">Positive criminal match confirmed</div>
+                        <div class="threat-indicator"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==========================
+             CODE SNIPPETS SECTION
+             ========================== -->
+        <section id="code">
+            <div class="section-header reveal">
+                <span class="section-tag">SEC-05</span>
+                <h2 class="section-title">Source Code — Classified Excerpts</h2>
+                <div class="section-line"></div>
+            </div>
+
+            <div class="code-grid">
+
+                <!-- Python Serial Connection -->
+                <div class="reveal">
+                    <div class="code-label">
+                        <span class="lang-badge">Python</span>
+                        Serial Connection Initialization — Dual-Channel Setup
+                    </div>
+                    <div class="terminal-window">
+                        <div class="terminal-header">
+                            <div class="terminal-dots">
+                                <div class="terminal-dot red"></div>
+                                <div class="terminal-dot yellow"></div>
+                                <div class="terminal-dot green"></div>
+                            </div>
+                            <div class="terminal-title">main_controller.py</div>
+                            <div class="terminal-actions">UTF-8 | Python 3.11</div>
+                        </div>
+                        <div class="terminal-body">
+<pre><span class="comment"># ============================================================</span>
+<span class="comment"># SERIAL CHANNEL INITIALIZATION — DUAL-PORT ARCHITECTURE</span>
+<span class="comment"># ============================================================</span>
+
+<span class="keyword">import</span> <span class="object">serial</span>
+<span class="keyword">import</span> <span class="object">time</span>
+
+<span class="comment"># Channel 1: ESP32-CAM → Laptop (High-speed image ingress)</span>
+<span class="variable">cam_serial</span> <span class="operator">=</span> <span class="object">serial</span>.<span class="function">Serial</span>(
+    <span class="variable">port</span><span class="operator">=</span><span class="string">'COM3'</span>,
+    <span class="variable">baudrate</span><span class="operator">=</span><span class="number">115200</span>,
+    <span class="variable">timeout</span><span class="operator">=</span><span class="number">2</span>
+)
+
+<span class="comment"># Channel 2: Laptop → Arduino Uno (Command egress)</span>
+<span class="variable">ard_serial</span> <span class="operator">=</span> <span class="object">serial</span>.<span class="function">Serial</span>(
+    <span class="variable">port</span><span class="operator">=</span><span class="string">'COM5'</span>,
+    <span class="variable">baudrate</span><span class="operator">=</span><span class="number">9600</span>,
+    <span class="variable">timeout</span><span class="operator">=</span><span class="number">1</span>
+)
+
+<span class="object">time</span>.<span class="function">sleep</span>(<span class="number">2</span>)  <span class="comment"># Allow serial handshake stabilization</span>
+<span class="function">print</span>(<span class="string">"[SYS] Dual serial channels established."</span>)</pre>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Python Face Comparison -->
+                <div class="reveal">
+                    <div class="code-label">
+                        <span class="lang-badge">Python</span>
+                        AI Face Comparison Engine — Criminal Database Matching
+                    </div>
+                    <div class="terminal-window">
+                        <div class="terminal-header">
+                            <div class="terminal-dots">
+                                <div class="terminal-dot red"></div>
+                                <div class="terminal-dot yellow"></div>
+                                <div class="terminal-dot green"></div>
+                            </div>
+                            <div class="terminal-title">face_engine.py</div>
+                            <div class="terminal-actions">UTF-8 | Python 3.11</div>
+                        </div>
+                        <div class="terminal-body">
+<pre><span class="comment"># ============================================================</span>
+<span class="comment"># FACE RECOGNITION — CRIMINAL DATABASE MATCHING</span>
+<span class="comment"># ============================================================</span>
+
+<span class="keyword">import</span> <span class="object">face_recognition</span>
+<span class="keyword">import</span> <span class="object">cv2</span>
+<span class="keyword">import</span> <span class="object">numpy</span> <span class="keyword">as</span> <span class="variable">np</span>
+
+<span class="comment"># Pre-load known criminal face encodings</span>
+<span class="variable">known_encodings</span> <span class="operator">=</span> <span class="function">load_criminal_database</span>(<span class="string">"./db/criminals/"</span>)
+<span class="variable">TOLERANCE</span> <span class="operator">=</span> <span class="number">0.5</span>  <span class="comment"># Strict matching threshold</span>
+
+<span class="comment"># Detect & encode faces in current frame</span>
+<span class="variable">face_locations</span> <span class="operator">=</span> <span class="object">face_recognition</span>.<span class="function">face_locations</span>(<span class="variable">rgb_frame</span>)
+<span class="variable">face_encodings</span> <span class="operator">=</span> <span class="object">face_recognition</span>.<span class="function">face_encodings</span>(<span class="variable">rgb_frame</span>, <span class="variable">face_locations</span>)
+
+<span class="keyword">for</span> <span class="variable">encoding</span> <span class="keyword">in</span> <span class="variable">face_encodings</span>:
+    <span class="comment"># Compare against all known criminal profiles</span>
+    <span class="variable">matches</span> <span class="operator">=</span> <span class="object">face_recognition</span>.<span class="function">compare_faces</span>(
+        <span class="variable">known_encodings</span>,
+        <span class="variable">encoding</span>,
+        <span class="variable">tolerance</span><span class="operator">=</span><span class="number">0.5</span>
+    )
+
+    <span class="keyword">if</span> <span class="function">True</span> <span class="keyword">in</span> <span class="variable">matches</span>:
+        <span class="variable">status</span> <span class="operator">=</span> <span class="string">"THREAT"</span>
+        <span class="variable">ard_serial</span>.<span class="function">write</span>(<span class="string">b"THREAT\n"</span>)
+        <span class="function">print</span>(<span class="string">"<span style='color:var(--red-alert)'>[ALERT] CRIMINAL MATCH DETECTED</span>"</span>)
+    <span class="keyword">else</span>:
+        <span class="variable">status</span> <span class="operator">=</span> <span class="string">"CLEAR"</span>
+        <span class="variable">ard_serial</span>.<span class="function">write</span>(<span class="string">b"CLEAR\n"</span>)</pre>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Arduino Trigger Logic -->
+                <div class="reveal">
+                    <div class="code-label">
+                        <span class="lang-badge">C++ / Arduino</span>
+                        Hardware Trigger Logic — Threat Response Protocol
+                    </div>
+                    <div class="terminal-window">
+                        <div class="terminal-header">
+                            <div class="terminal-dots">
+                                <div class="terminal-dot red"></div>
+                                <div class="terminal-dot yellow"></div>
+                                <div class="terminal-dot green"></div>
+                            </div>
+                            <div class="terminal-title">alert_controller.ino</div>
+                            <div class="terminal-actions">UTF-8 | Arduino C++</div>
+                        </div>
+                        <div class="terminal-body">
+<pre><span class="comment">// ============================================================</span>
+<span class="comment">// ARDUINO ALERT CONTROLLER — PHYSICAL RESPONSE HANDLER</span>
+<span class="comment">// ============================================================</span>
+
+<span class="keyword">#include</span> <span class="string">&lt;Wire.h&gt;</span>
+<span class="keyword">#include</span> <span class="string">&lt;Adafruit_SSD1306.h&gt;</span>
+
+<span class="keyword">const</span> <span class="type">int</span> <span class="variable">buzzerPin</span> <span class="operator">=</span> <span class="number">8</span>;
+<span class="keyword">const</span> <span class="type">int</span> <span class="variable">redLED</span>    <span class="operator">=</span> <span class="number">7</span>;
+<span class="keyword">const</span> <span class="type">int</span> <span class="variable">greenLED</span>  <span class="operator">=</span> <span class="number">6</span>;
+
+<span class="type">String</span> <span class="variable">status</span> <span class="operator">=</span> <span class="string">""</span>;
+
+<span class="keyword">void</span> <span class="function">loop</span>() {
+    <span class="keyword">if</span> (<span class="object">Serial</span>.<span class="function">available</span>() <span class="operator">&gt;</span> <span class="number">0</span>) {
+        <span class="variable">status</span> <span class="operator">=</span> <span class="object">Serial</span>.<span class="function">readStringUntil</span>(<span class="string">'\n'</span>);
+        <span class="variable">status</span>.<span class="function">trim</span>();
+
+        <span class="keyword">if</span> (<span class="variable">status</span> <span class="operator">==</span> <span class="string">"THREAT"</span>) {
+            <span class="function">digitalWrite</span>(<span class="variable">redLED</span>, <span class="type">HIGH</span>);
+            <span class="function">digitalWrite</span>(<span class="variable">greenLED</span>, <span class="type">LOW</span>);
+            <span class="function">tone</span>(<span class="variable">buzzerPin</span>, <span class="number">1000</span>);  <span class="comment">// 1kHz alarm</span>
+            <span class="function">displayOLED</span>(<span class="string">"THREAT DETECTED"</span>);
+        }
+        <span class="keyword">else if</span> (<span class="variable">status</span> <span class="operator">==</span> <span class="string">"CLEAR"</span>) {
+            <span class="function">digitalWrite</span>(<span class="variable">redLED</span>, <span class="type">LOW</span>);
+            <span class="function">digitalWrite</span>(<span class="variable">greenLED</span>, <span class="type">HIGH</span>);
+            <span class="function">noTone</span>(<span class="variable">buzzerPin</span>);
+            <span class="function">displayOLED</span>(<span class="string">"ALL CLEAR"</span>);
+        }
+    }
+}</pre>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ==========================
+             PROJECT CLASSIFICATION & DISCLAIMER
+             ========================== -->
+        <section class="classified-section" id="classification">
+            <div class="section-header reveal">
+                <span class="section-tag" style="border-color:rgba(255,23,68,0.3); color:var(--red-alert); background:rgba(255,23,68,0.06);">SEC-06</span>
+                <h2 class="section-title">Project Classification &amp; Disclaimer</h2>
+                <div class="section-line" style="background:linear-gradient(90deg, rgba(255,23,68,0.3), transparent);"></div>
+            </div>
+
+            <div class="classified-outer reveal">
+                <div class="classified-banner">
+                    <div class="classified-banner-label">
+                        <div class="cls-icon"></div>
+                        &#9608;&#9608; Classification Notice &#9608;&#9608;
+                    </div>
+                    <div class="classified-banner-right">DOCUMENT REF: ECE249-DISC-001</div>
+                </div>
+
+                <div class="classified-body">
+                    <div class="classified-grid">
+
+                        <!-- Trial / Academic Version -->
+                        <div class="classified-card trial">
+                            <div class="classified-card-label">&#9679; Current Build — Academic Trial</div>
+                            <div class="classified-card-title">Student Prototype Build</div>
+                            <div class="classified-card-desc">
+                                This version of the system is a <strong style="color:var(--green-primary)">proof-of-concept trial project</strong> built and demonstrated by a B.Tech student as part of the ECE249 engineering coursework at Lovely Professional University. It is intentionally constructed using small-scale, commercially available, and budget-friendly components to validate the core concept within an academic environment.
+                            </div>
+                            <ul class="classified-points">
+                                <li>Uses the <strong style="color:var(--green-dim)">ESP32-CAM</strong> — a compact, low-cost Wi-Fi + Bluetooth microcontroller with an integrated camera, chosen for rapid prototyping and ease of programming</li>
+                                <li>Employs an <strong style="color:var(--green-dim)">Arduino Uno R3</strong> — the industry-standard student-level microcontroller for learning embedded systems and GPIO interfacing</li>
+                                <li>The <strong style="color:var(--green-dim)">0.96" SSD1306 OLED</strong> is a miniature display commonly used in hobbyist and IoT projects for basic status readouts</li>
+                                <li>All components (5V buzzer, standard LEDs, FTDI programmer) are <strong style="color:var(--green-dim)">off-the-shelf, breadboard-compatible parts</strong> available from any electronics retailer</li>
+                                <li>The Python backend runs on a standard consumer laptop with no specialized GPU or computing hardware</li>
+                                <li>Total hardware cost of the prototype is under <strong style="color:var(--green-dim)">₹3,000</strong> — demonstrating that powerful AI surveillance can be built on a minimal budget</li>
+                                <li>Face recognition operates at basic resolution with a limited criminal database for demonstration purposes only</li>
+                            </ul>
+                        </div>
+
+                        <!-- Defense Level -->
+                        <div class="classified-card defense">
+                            <div class="classified-card-label">&#9679; Classified Variant — Defense Grade</div>
+                            <div class="classified-card-title">Defense-Level System</div>
+                            <div class="classified-card-desc">
+                                Beyond this academic prototype exists a <strong style="color:var(--red-alert)">defense-grade variant</strong> of this system — engineered for deployment in high-security government, military, and critical infrastructure environments. This classified version operates at an entirely different scale, utilizing industrial-grade hardware, hardened networks, and advanced AI models far beyond what is demonstrated here. <strong style="color:var(--red-alert)">Details of this system are classified as TOP SECRET / CONFIDENTIAL.</strong>
+                            </div>
+                            <ul class="classified-points">
+                                <li>Military-grade thermal + infrared multi-spectrum camera arrays replacing the ESP32-CAM</li>
+                                <li>GPU-accelerated edge computing nodes with real-time CNN-based face recognition</li>
+                                <li>Encrypted, tamper-proof communication channels (AES-256 hardened serial links)</li>
+                                <li>Integration with national criminal and watchlist databases (live API feeds)</li>
+                                <li>Multi-node distributed deployment across perimeter zones with centralized command</li>
+                                <li style="color:var(--text-dim)"><span class="bar w2" style="display:inline-block;height:10px;background:rgba(255,23,68,0.15);border-radius:1px;width:120px;"></span> <span class="bar w3" style="display:inline-block;height:10px;background:rgba(255,23,68,0.15);border-radius:1px;width:60px;"></span></li>
+                                <li style="color:var(--text-dim)"><span class="bar w4" style="display:inline-block;height:10px;background:rgba(255,23,68,0.15);border-radius:1px;width:150px;"></span> <span class="bar w1" style="display:inline-block;height:10px;background:rgba(255,23,68,0.15);border-radius:1px;width:80px;"></span></li>
+                            </ul>
+                            <div class="redacted-block">
+                                <div class="redacted-line">DEPLOYMENT SITES: <span class="bar w4" style="display:inline-block;height:10px;background:rgba(255,23,68,0.15);border-radius:1px;width:150px;"></span></div>
+                                <div class="redacted-line">OPERATIONAL UNITS: <span class="bar w2" style="display:inline-block;height:10px;background:rgba(255,23,68,0.15);border-radius:1px;width:120px;"></span></div>
+                                <div class="redacted-line">THREAT DB SIZE: <span class="bar w5" style="display:inline-block;height:10px;background:rgba(255,23,68,0.15);border-radius:1px;width:100px;"></span></div>
+                                <div class="redacted-line">NETWORK PROTOCOL: <span class="bar w3" style="display:inline-block;height:10px;background:rgba(255,23,68,0.15);border-radius:1px;width:60px;"></span> <span class="bar w1" style="display:inline-block;height:10px;background:rgba(255,23,68,0.15);border-radius:1px;width:80px;"></span></div>
+                                <div class="redacted-line" style="margin-top:8px; color:var(--red-alert); font-size:9px; letter-spacing:2px;">&#9888; FURTHER DETAILS REDACTED — TOP SECRET // EYES ONLY</div>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <div class="classified-footer-note">
+                        &#9888; NOTICE: What you are viewing is a <strong>scaled-down academic overview</strong> of the system's capabilities.
+                        The student prototype uses ESP32, Arduino, and basic components to demonstrate the concept.
+                        The full defense-level variant remains <strong>classified</strong> and is not publicly documented.
+                        This project serves as a proof-of-concept that even with minimal hardware, a functional AI-driven threat detection system can be realized.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ============================================================
+         FOOTER
+         ============================================================ -->
+    <footer class="footer" id="footer">
+        <div class="footer-main">
+            System Designed and Deployed by <span class="name">Roopesh Ram Varma Kosuri</span>
+        </div>
+        <div class="footer-sub">
+            ECE249 Project // Lovely Professional University // B.Tech CSE (AI &amp; ML)
+        </div>
+        <div class="footer-decoration">
+            <div class="footer-line"></div>
+            <div class="footer-diamond"></div>
+            <div class="footer-line"></div>
+        </div>
+        <div style="margin-top:16px; font-family: var(--font-tech); font-size: 9px; color: var(--text-dim); letter-spacing: 2px;">
+            &#9670; CLASSIFICATION: ACADEMIC PROJECT &#9670; ALL RIGHTS RESERVED &#9670;
+        </div>
+    </footer>
+
+    <!-- ============================================================
+         JAVASCRIPT — ALL LOGIC
+         ============================================================ -->
+    <script>
+        // =========================================================
+        // LIVE CLOCK
+        // =========================================================
+        function updateClock() {
+            const now = new Date();
+            const h = String(now.getHours()).padStart(2, '0');
+            const m = String(now.getMinutes()).padStart(2, '0');
+            const s = String(now.getSeconds()).padStart(2, '0');
+            document.getElementById('live-clock').textContent = `${h}:${m}:${s}`;
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // =========================================================
+        // TYPING EFFECT
+        // =========================================================
+        const typingText = "A dual-microcontroller, AI-driven surveillance system utilizing real-time deep learning to identify targets and trigger physical hardware alerts. Leveraging ESP32-CAM image acquisition, Python-powered face recognition with dlib encodings, and Arduino-driven physical alert mechanisms — this system bridges artificial intelligence with embedded hardware to create an autonomous, zero-latency criminal detection pipeline.";
+
+        const typingElement = document.getElementById('typing-output');
+        let charIndex = 0;
+        const typingSpeed = 18;
+
+        function typeWriter() {
+            if (charIndex < typingText.length) {
+                typingElement.textContent += typingText.charAt(charIndex);
+                charIndex++;
+                setTimeout(typeWriter, typingSpeed);
+            }
+        }
+
+        // Start typing when hero section is visible
+        const heroObserver = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting && charIndex === 0) {
+                    setTimeout(typeWriter, 800);
+                    heroObserver.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.3 });
+
+        heroObserver.observe(document.getElementById('hero'));
+
+        // =========================================================
+        // SCROLL REVEAL ANIMATIONS
+        // =========================================================
+        const revealObserver = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('visible');
+                }
+            });
+        }, {
+            threshold: 0.1,
+            rootMargin: '0px 0px -50px 0px'
+        });
+
+        document.querySelectorAll('.reveal').forEach(el => revealObserver.observe(el));
+
+        // =========================================================
+        // FLOATING PARTICLES GENERATOR
+        // =========================================================
+        function createParticles() {
+            const container = document.getElementById('particles');
+            const particleCount = 30;
+
+            for (let i = 0; i < particleCount; i++) {
+                const particle = document.createElement('div');
+                particle.classList.add('particle');
+                particle.style.left = Math.random() * 100 + '%';
+                particle.style.animationDelay = Math.random() * 8 + 's';
+                particle.style.animationDuration = (6 + Math.random() * 6) + 's';
+                particle.style.width = (1 + Math.random() * 2) + 'px';
+                particle.style.height = particle.style.width;
+
+                // Random green shades
+                const shade = Math.random() > 0.7 ? 'var(--blue-radar)' : 'var(--green-primary)';
+                particle.style.background = shade;
+
+                container.appendChild(particle);
+            }
+        }
+        createParticles();
+
+        // =========================================================
+        // SMOOTH SCROLL FOR NAV LINKS
+        // =========================================================
+        document.querySelectorAll('.nav-bar a').forEach(link => {
+            link.addEventListener('click', function(e) {
+                e.preventDefault();
+                const targetId = this.getAttribute('href').substring(1);
+                const targetElement = document.getElementById(targetId);
+                if (targetElement) {
+                    const offsetTop = targetElement.offsetTop - 90;
+                    window.scrollTo({
+                        top: offsetTop,
+                        behavior: 'smooth'
+                    });
+                }
+            });
+        });
+
+        // =========================================================
+        // CONSOLE BRANDING
+        // =========================================================
+        console.log('%c[SYSTEM] Criminal Face Detection & Threat Alert System', 'color: #00ff41; font-size: 14px; font-weight: bold;');
+        console.log('%c[OPERATOR] Roopesh Ram Varma Kosuri // LPU // ECE249', 'color: #00c8ff; font-size: 11px;');
+        console.log('%c[STATUS] All subsystems nominal.', 'color: #8a8a9a; font-size: 11px;');
+    </script>
+
+</body>
+</html>
