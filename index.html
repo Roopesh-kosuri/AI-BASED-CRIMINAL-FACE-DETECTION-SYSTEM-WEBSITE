@@ -1219,10 +1219,6 @@
             text-align: center;
         }
 
-        @media (max-width: 900px) {
-            .classified-grid { grid-template-columns: 1fr; }
-        }
-
         /* ============================================================
            FOOTER
            ============================================================ */
@@ -1360,6 +1356,31 @@
         }
 
         /* ============================================================
+           DEMO BUTTON STYLES
+           ============================================================ */
+        .demo-btn {
+            display: inline-block;
+            padding: 14px 36px;
+            font-family: var(--font-tech);
+            font-size: 14px;
+            color: var(--bg-primary);
+            background: var(--green-primary);
+            text-decoration: none;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            font-weight: bold;
+            border: 1px solid var(--green-primary);
+            transition: all 0.3s ease;
+            box-shadow: 0 0 20px rgba(0, 255, 65, 0.3);
+            margin-top: 10px;
+        }
+        .demo-btn:hover {
+            background: transparent;
+            color: var(--green-primary);
+            box-shadow: 0 0 30px rgba(0, 255, 65, 0.6);
+        }
+
+        /* ============================================================
            RESPONSIVE DESIGN
            ============================================================ */
         @media (max-width: 900px) {
@@ -1385,15 +1406,10 @@
 </head>
 <body>
 
-    <!-- GRID BACKGROUND -->
     <div class="grid-bg"></div>
 
-    <!-- FLOATING PARTICLES -->
     <div class="particles" id="particles"></div>
 
-    <!-- ============================================================
-         STATUS BAR
-         ============================================================ -->
     <div class="status-bar" id="status-bar">
         <div class="left">
             <div class="status-indicator">
@@ -1410,26 +1426,18 @@
         </div>
     </div>
 
-    <!-- ============================================================
-         NAVIGATION BAR
-         ============================================================ -->
     <nav class="nav-bar" id="navbar">
         <a href="#hero">&#9670; Overview</a>
         <a href="#hardware">&#9670; Hardware</a>
         <a href="#architecture">&#9670; Architecture</a>
         <a href="#threat-matrix">&#9670; Threat Matrix</a>
         <a href="#code">&#9670; Source Code</a>
+        <a href="#demo">&#9670; Live Demo</a>
         <a href="#footer">&#9670; Intel</a>
     </nav>
 
-    <!-- ============================================================
-         MAIN CONTENT
-         ============================================================ -->
     <main class="main-content">
 
-        <!-- ==========================
-             HERO SECTION
-             ========================== -->
         <section class="hero" id="hero">
             <div class="hero-grid">
                 <div class="hero-content reveal">
@@ -1483,9 +1491,6 @@
             </div>
         </section>
 
-        <!-- ==========================
-             HARDWARE ARSENAL SECTION
-             ========================== -->
         <section id="hardware">
             <div class="section-header reveal">
                 <span class="section-tag">SEC-02</span>
@@ -1495,7 +1500,6 @@
 
             <div class="hardware-grid">
 
-                <!-- ESP32-CAM -->
                 <div class="hw-card glow-border reveal">
                     <div class="hw-card-header">
                         <div class="hw-icon">📷</div>
@@ -1515,7 +1519,6 @@
                     </div>
                 </div>
 
-                <!-- Arduino Uno R3 -->
                 <div class="hw-card glow-border reveal">
                     <div class="hw-card-header">
                         <div class="hw-icon">🔧</div>
@@ -1535,7 +1538,6 @@
                     </div>
                 </div>
 
-                <!-- FTDI Programmer -->
                 <div class="hw-card glow-border reveal">
                     <div class="hw-card-header">
                         <div class="hw-icon">🔌</div>
@@ -1555,7 +1557,6 @@
                     </div>
                 </div>
 
-                <!-- OLED Display -->
                 <div class="hw-card glow-border reveal">
                     <div class="hw-card-header">
                         <div class="hw-icon">🖥️</div>
@@ -1575,7 +1576,6 @@
                     </div>
                 </div>
 
-                <!-- Buzzer & LEDs -->
                 <div class="hw-card glow-border reveal">
                     <div class="hw-card-header">
                         <div class="hw-icon">🚨</div>
@@ -1598,9 +1598,6 @@
             </div>
         </section>
 
-        <!-- ==========================
-             SYSTEM ARCHITECTURE SECTION
-             ========================== -->
         <section id="architecture">
             <div class="section-header reveal">
                 <span class="section-tag">SEC-03</span>
@@ -1610,7 +1607,6 @@
 
             <div class="architecture-flow">
 
-                <!-- Phase 1 -->
                 <div class="phase-block reveal">
                     <div class="phase-indicator">
                         <div class="phase-number">01</div>
@@ -1624,12 +1620,11 @@
                         </div>
                         <div class="phase-detail-box">
                             <strong>&#9656; WHY WIRED SERIAL OVER WI-FI?</strong><br>
-                            A wired serial link was deliberately chosen over Wi-Fi streaming for two critical reasons: (1) <strong>Zero Latency</strong> — wired UART communication eliminates the variable packet delays, buffering, and handshake overhead inherent to wireless protocols, ensuring frame data arrives in real-time without jitter; (2) <strong>High Security</strong> — a physical serial connection prevents wireless interception, packet sniffing, or man-in-the-middle attacks, making the data channel inherently tamper-proof. In a security-critical surveillance system, these advantages are non-negotiable.
+                            A wired serial link was deliberately chosen over Wi-Fi streaming for two critical reasons: (1) <strong>Zero Latency</strong> — wired UART communication reverses the variable packet delays, buffering, and handshake overhead inherent to wireless protocols, ensuring frame data arrives in real-time without jitter; (2) <strong>High Security</strong> — a physical serial connection prevents wireless interception, packet sniffing, or man-in-the-middle attacks, making the data channel inherently tamper-proof. In a security-critical surveillance system, these advantages are non-negotiable.
                         </div>
                     </div>
                 </div>
 
-                <!-- Phase 2 -->
                 <div class="phase-block reveal">
                     <div class="phase-indicator">
                         <div class="phase-number">02</div>
@@ -1649,7 +1644,6 @@
                     </div>
                 </div>
 
-                <!-- Phase 3 -->
                 <div class="phase-block reveal">
                     <div class="phase-indicator">
                         <div class="phase-number">03</div>
@@ -1668,7 +1662,6 @@
                     </div>
                 </div>
 
-                <!-- Phase 4 -->
                 <div class="phase-block reveal">
                     <div class="phase-indicator">
                         <div class="phase-number">04</div>
@@ -1692,9 +1685,6 @@
             </div>
         </section>
 
-        <!-- ==========================
-             THREAT MATRIX DISPLAY
-             ========================== -->
         <section id="threat-matrix">
             <div class="section-header reveal">
                 <span class="section-tag">SEC-04</span>
@@ -1723,9 +1713,6 @@
             </div>
         </section>
 
-        <!-- ==========================
-             CODE SNIPPETS SECTION
-             ========================== -->
         <section id="code">
             <div class="section-header reveal">
                 <span class="section-tag">SEC-05</span>
@@ -1735,7 +1722,6 @@
 
             <div class="code-grid">
 
-                <!-- Python Serial Connection -->
                 <div class="reveal">
                     <div class="code-label">
                         <span class="lang-badge">Python</span>
@@ -1779,7 +1765,6 @@
                     </div>
                 </div>
 
-                <!-- Python Face Comparison -->
                 <div class="reveal">
                     <div class="code-label">
                         <span class="lang-badge">Python</span>
@@ -1831,7 +1816,6 @@
                     </div>
                 </div>
 
-                <!-- Arduino Trigger Logic -->
                 <div class="reveal">
                     <div class="code-label">
                         <span class="lang-badge">C++ / Arduino</span>
@@ -1887,12 +1871,28 @@
             </div>
         </section>
 
-        <!-- ==========================
-             PROJECT CLASSIFICATION & DISCLAIMER
-             ========================== -->
+        <section id="demo">
+            <div class="section-header reveal">
+                <span class="section-tag">SEC-06</span>
+                <h2 class="section-title">Live System Demonstration</h2>
+                <div class="section-line"></div>
+            </div>
+
+            <div class="hw-card glow-border reveal" style="text-align: center; padding: 40px 24px;">
+                <div class="hw-icon" style="margin: 0 auto 24px; font-size: 28px;">🌐</div>
+                <div class="hw-card-title" style="font-size: 18px; margin-bottom: 16px;">Interactive Student Prototype Demo</div>
+                <div class="phase-desc" style="margin: 0 auto 32px; max-width: 700px; text-align: center;">
+                    This interactive web simulation demonstrates the <span class="highlight">student-level operational flow</span> of the system. You can observe how the hardware components interact virtually: from the ESP32-CAM capturing initial imagery, to the Python AI processing the data against the threat database, and finally the Arduino triggering the physical alert subsystems.
+                </div>
+                <a href="https://roopesh-kosuri.github.io/CRIMINAL-DETECTION-DEMO/" target="_blank" class="demo-btn">
+                    &#9654; Initialize Demo Sequence
+                </a>
+            </div>
+        </section>
+
         <section class="classified-section" id="classification">
             <div class="section-header reveal">
-                <span class="section-tag" style="border-color:rgba(255,23,68,0.3); color:var(--red-alert); background:rgba(255,23,68,0.06);">SEC-06</span>
+                <span class="section-tag" style="border-color:rgba(255,23,68,0.3); color:var(--red-alert); background:rgba(255,23,68,0.06);">SEC-07</span>
                 <h2 class="section-title">Project Classification &amp; Disclaimer</h2>
                 <div class="section-line" style="background:linear-gradient(90deg, rgba(255,23,68,0.3), transparent);"></div>
             </div>
@@ -1909,7 +1909,6 @@
                 <div class="classified-body">
                     <div class="classified-grid">
 
-                        <!-- Trial / Academic Version -->
                         <div class="classified-card trial">
                             <div class="classified-card-label">&#9679; Current Build — Academic Trial</div>
                             <div class="classified-card-title">Student Prototype Build</div>
@@ -1927,7 +1926,6 @@
                             </ul>
                         </div>
 
-                        <!-- Defense Level -->
                         <div class="classified-card defense">
                             <div class="classified-card-label">&#9679; Classified Variant — Defense Grade</div>
                             <div class="classified-card-title">Defense-Level System</div>
@@ -1966,9 +1964,6 @@
 
     </main>
 
-    <!-- ============================================================
-         FOOTER
-         ============================================================ -->
     <footer class="footer" id="footer">
         <div class="footer-main">
             System Designed and Deployed by <span class="name">Roopesh Ram Varma Kosuri</span>
@@ -1986,9 +1981,6 @@
         </div>
     </footer>
 
-    <!-- ============================================================
-         JAVASCRIPT — ALL LOGIC
-         ============================================================ -->
     <script>
         // =========================================================
         // LIVE CLOCK
